@@ -15,6 +15,7 @@
     <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
 
     <nav class="glass-nav">
+        <button class="menu-toggle" id="menuToggle">☰</button>
         <div class="nav-logo">
             <div class="logo-icon"></div>
             <a href="index.html" class="logo-text">WarehouseAI</a>
@@ -30,7 +31,40 @@
         <div class="user-avatar">WA</div>
     </nav>
 
-    <main class="main-content" style="margin-left: 0; padding-top: 96px;">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="glass-sidebar" id="glassSidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-title">Overview</div>
+            <a href="index.html" class="sidebar-link">◈ Dashboard</a>
+            <a href="heatmap.html" class="sidebar-link active">⬡ Heatmap</a>
+            <a href="predict.html" class="sidebar-link">◉ Predictions</a>
+            <a href="anomaly.html" class="sidebar-link">⚠ Anomalies</a>
+            <a href="reports.html" class="sidebar-link">✦ Reports</a>
+        </div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">View Options</div>
+            <div class="form-group">
+                <label class="form-label">Zone Type</label>
+                <select id="sidebarZoneType" class="glass-select" style="width: 100%;">
+                    <option value="">All</option>
+                    <option value="storage">Storage</option>
+                    <option value="picking">Picking</option>
+                    <option value="loading">Loading</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mode</label>
+                <select id="sidebarMode" class="glass-select" style="width: 100%;">
+                    <option value="utilization">Utilization</option>
+                    <option value="type">Zone Type</option>
+                </select>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
         <div class="glass-card toolbar">
             <div class="toolbar-title">Warehouse Floor — Live View</div>
             <div class="toolbar-controls">
@@ -66,34 +100,38 @@
                         <span class="toggle-thumb"></span>
                     </label>
                 </div>
-                <button class="btn-glass" id="simulatePeakBtn">⚡ Simulate Peak Hour</button>
+                <button class="btn-glass" id="simulatePeakBtn">⚡ Simulate Peak</button>
             </div>
         </div>
 
-        <div class="glass-card heatmap-container">
-            <canvas id="heatmap" width="560" height="840"></canvas>
+        <div class="heatmap-wrapper">
+            <div class="glass-card heatmap-container">
+                <canvas id="heatmap" width="560" height="840"></canvas>
+            </div>
         </div>
 
         <div class="legend-bar">
-            <div class="legend-item">
-                <span class="legend-color" style="background: #10b981;"></span>
-                <span>0-50%</span>
-            </div>
-            <div class="legend-item">
-                <span class="legend-color" style="background: #f59e0b;"></span>
-                <span>50-75%</span>
-            </div>
-            <div class="legend-item">
-                <span class="legend-color" style="background: #ef4444;"></span>
-                <span>75-90%</span>
-            </div>
-            <div class="legend-item">
-                <span class="legend-color" style="background: #dc2626;"></span>
-                <span>>90%</span>
-            </div>
-            <div class="legend-item">
-                <span class="legend-color" style="background: rgba(255,255,255,0.05);"></span>
-                <span>Inactive</span>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #10b981;"></span>
+                    <span>0-50%</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #f59e0b;"></span>
+                    <span>50-75%</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #ef4444;"></span>
+                    <span>75-90%</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #dc2626;"></span>
+                    <span>>90%</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: rgba(255,255,255,0.05);"></span>
+                    <span>Inactive</span>
+                </div>
             </div>
             <div class="legend-stats">
                 <span id="totalZonesCount">10 zones</span>
@@ -152,7 +190,6 @@
 
     <style>
         .main-content {
-            margin-left: 0 !important;
             padding: 24px 32px;
         }
 
@@ -177,6 +214,26 @@
             align-items: center;
             gap: 24px;
             flex-wrap: wrap;
+        }
+
+        @media (max-width: 1024px) {
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .toolbar-controls {
+                gap: 16px;
+                justify-content: space-between;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .toolbar-controls > * {
+                flex: 1 1 140px;
+            }
+            .pill-group {
+                justify-content: flex-start;
+            }
         }
 
         .control-group {
@@ -204,10 +261,6 @@
             min-width: 120px;
         }
 
-        .glass-select:focus {
-            border-color: var(--accent-purple);
-        }
-
         .pill-group {
             display: flex;
             gap: 4px;
@@ -222,11 +275,7 @@
             color: var(--text-muted);
             cursor: pointer;
             transition: all 0.2s ease;
-        }
-
-        .pill-btn:hover {
-            background: rgba(255,255,255,0.08);
-            color: var(--text-primary);
+            white-space: nowrap;
         }
 
         .pill-btn.active {
@@ -243,18 +292,9 @@
             cursor: pointer;
         }
 
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
         .toggle-track {
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            top: 0; left: 0; right: 0; bottom: 0;
             background: rgba(255,255,255,0.1);
             border-radius: 24px;
             transition: all 0.3s ease;
@@ -268,41 +308,48 @@
 
         .toggle-thumb {
             position: absolute;
-            top: 3px;
-            left: 3px;
-            width: 18px;
-            height: 18px;
+            top: 3px; left: 3px;
+            width: 18px; height: 18px;
             background: white;
             border-radius: 50%;
             transition: all 0.3s ease;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
         }
 
         .toggle-switch input:checked ~ .toggle-thumb {
             left: 23px;
         }
 
+        .heatmap-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 20px;
+            -webkit-overflow-scrolling: touch;
+        }
+
         .heatmap-container {
-            overflow: auto;
             padding: 24px;
             display: flex;
             justify-content: center;
-        }
-
-        #heatmap {
-            cursor: pointer;
+            min-width: 600px;
         }
 
         .legend-bar {
             display: flex;
-            align-items: center;
-            gap: 20px;
+            flex-direction: column;
+            gap: 16px;
             margin-top: 20px;
             padding: 16px 24px;
             background: var(--glass-bg);
             backdrop-filter: var(--glass-blur);
             border: 1px solid var(--glass-border);
             border-radius: 12px;
+        }
+
+        .legend-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
         }
 
         .legend-item {
@@ -314,42 +361,17 @@
         }
 
         .legend-color {
-            width: 16px;
-            height: 16px;
+            width: 16px; height: 16px;
             border-radius: 4px;
         }
 
         .legend-stats {
-            margin-left: auto;
-            display: flex;
-            gap: 20px;
-            font-size: 13px;
-            color: var(--text-primary);
-        }
-
-        .tooltip-content {
-            margin-top: 8px;
-        }
-
-        .tooltip-row {
             display: flex;
             justify-content: space-between;
-            margin: 6px 0;
-            font-size: 12px;
-        }
-
-        .tooltip-progress {
-            width: 100%;
-            height: 6px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 3px;
-            margin-top: 4px;
-            overflow: hidden;
-        }
-
-        .tooltip-progress-fill {
-            height: 100%;
-            border-radius: 3px;
+            font-size: 13px;
+            color: var(--text-primary);
+            border-top: 1px solid var(--glass-border);
+            padding-top: 12px;
         }
 
         .drawer-content {
@@ -365,67 +387,25 @@
             border: none;
             border-bottom: 2px solid transparent;
             padding: 4px 0;
-            color: var(--text-primary);
+            color: white;
             width: 100%;
-            cursor: text;
-        }
-
-        .zone-name-input:focus {
-            border-bottom-color: var(--accent-purple);
-            outline: none;
-        }
-
-        .sparkline-container {
-            background: rgba(255,255,255,0.03);
-            border-radius: 8px;
-            padding: 8px;
-        }
-
-        .prediction-display {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 8px;
-        }
-
-        .prediction-value {
-            font-size: 32px;
-            font-weight: 800;
-        }
-
-        .prediction-trend {
-            font-size: 24px;
-        }
-
-        .confidence-bar {
-            height: 6px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 3px;
-            overflow: hidden;
-            margin: 8px 0;
-        }
-
-        .confidence-fill {
-            height: 100%;
-            background: var(--accent-purple);
-            border-radius: 3px;
-            transition: width 0.3s ease;
-        }
-
-        .prediction-text {
-            font-size: 12px;
-            color: var(--text-muted);
-            line-height: 1.5;
         }
 
         .drawer-actions {
             display: flex;
             gap: 12px;
             margin-top: 12px;
+            flex-wrap: wrap;
         }
 
         .drawer-actions .btn-glass {
             flex: 1;
+        }
+
+        @media (max-width: 480px) {
+            .drawer-actions .btn-glass {
+                flex: 1 1 100%;
+            }
         }
 
         .nav-logo .logo-text {
@@ -885,6 +865,29 @@
             const options = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
             document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', options);
         }
+
+        // Mobile Menu Logic
+        const menuToggle = document.getElementById('menuToggle');
+        const glassSidebar = document.getElementById('glassSidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+        function toggleMenu() {
+            glassSidebar.classList.toggle('open');
+            sidebarOverlay.classList.toggle('active');
+            document.body.style.overflow = glassSidebar.classList.contains('open') ? 'hidden' : '';
+        }
+
+        menuToggle.addEventListener('click', toggleMenu);
+        sidebarOverlay.addEventListener('click', toggleMenu);
+
+        // Close menu when clicking links on mobile
+        document.querySelectorAll('.sidebar-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 1024) {
+                    toggleMenu();
+                }
+            });
+        });
 
         document.addEventListener('DOMContentLoaded', () => {
             updateClock();

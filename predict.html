@@ -16,6 +16,7 @@
     <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
 
     <nav class="glass-nav">
+        <button class="menu-toggle" id="menuToggle">☰</button>
         <div class="nav-logo">
             <div class="logo-icon"></div>
             <a href="index.html" class="logo-text">WarehouseAI</a>
@@ -31,8 +32,34 @@
         <div class="user-avatar">WA</div>
     </nav>
 
-    <main class="main-content" style="margin-left: 0; padding-top: 96px;">
-        <div class="glass-card page-header">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="glass-sidebar" id="glassSidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-title">Overview</div>
+            <a href="index.html" class="sidebar-link">◈ Dashboard</a>
+            <a href="heatmap.html" class="sidebar-link">⬡ Heatmap</a>
+            <a href="predict.html" class="sidebar-link active">◉ Predictions</a>
+            <a href="anomaly.html" class="sidebar-link">⚠ Anomalies</a>
+            <a href="reports.html" class="sidebar-link">✦ Reports</a>
+        </div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">Scenarios</div>
+            <div class="form-group">
+                <label class="form-label">Simulation Type</label>
+                <select class="glass-select" style="width: 100%;">
+                    <option value="seasonal">Seasonal Peak</option>
+                    <option value="inventory">Inventory Surge</option>
+                    <option value="maintenance">Maintenance Shutdown</option>
+                </select>
+            </div>
+            <button class="btn-glass" style="width: 100%;">Run Analysis</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="glass-card page-header flex-between flex-wrap gap-16">
             <div class="header-left">
                 <h1 class="page-title">Space Utilization Predictor</h1>
                 <p class="page-subtitle">Powered by in-browser ML engine</p>
@@ -42,7 +69,7 @@
                 </div>
             </div>
             <div class="header-right">
-                <div class="glass-card-sm model-info">
+                <div class="glass-card-sm model-info flex-responsive">
                     <span class="model-label">Algorithm: Weighted Regression</span>
                     <span class="model-divider">|</span>
                     <span class="model-label">Features: 5</span>
@@ -70,7 +97,7 @@
                         <span>Run Prediction</span>
                     </button>
                     <div class="prediction-results" id="predictionResults" style="display: none;">
-                        <div class="result-main">
+                        <div class="result-main flex-center" style="gap: 16px;">
                             <div class="predicted-value" id="predictedValue">0%</div>
                             <div class="trend-arrow" id="trendArrow">→</div>
                         </div>
@@ -79,7 +106,7 @@
                             <canvas id="confidenceCanvas" width="120" height="60"></canvas>
                             <div class="confidence-value" id="confidenceValue">85%</div>
                         </div>
-                        <div class="factor-badges" id="factorBadges"></div>
+                        <div class="factor-badges flex-responsive" id="factorBadges"></div>
                         <div class="explanation-text" id="explanationText"></div>
                     </div>
                 </div>
@@ -415,6 +442,7 @@
 
         .glass-slider {
             -webkit-appearance: none;
+            appearance: none;
             width: 100%;
             height: 8px;
             background: rgba(255,255,255,0.1);
@@ -882,6 +910,29 @@
             now.setHours(now.getHours() + 2);
             const targetInput = document.getElementById('targetTime');
             targetInput.value = now.toISOString().slice(0, 16);
+        });
+
+        // Mobile Menu Logic
+        const menuToggle = document.getElementById('menuToggle');
+        const glassSidebar = document.getElementById('glassSidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+        function toggleMenu() {
+            glassSidebar.classList.toggle('open');
+            sidebarOverlay.classList.toggle('active');
+            document.body.style.overflow = glassSidebar.classList.contains('open') ? 'hidden' : '';
+        }
+
+        menuToggle.addEventListener('click', toggleMenu);
+        sidebarOverlay.addEventListener('click', toggleMenu);
+
+        // Close menu when clicking links on mobile
+        document.querySelectorAll('.sidebar-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 1024) {
+                    toggleMenu();
+                }
+            });
         });
     </script>
 </body>

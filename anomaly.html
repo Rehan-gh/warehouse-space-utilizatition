@@ -16,6 +16,7 @@
     <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
 
     <nav class="glass-nav">
+        <button class="menu-toggle" id="menuToggle">☰</button>
         <div class="nav-logo">
             <div class="logo-icon"></div>
             <a href="index.html" class="logo-text">WarehouseAI</a>
@@ -31,8 +32,34 @@
         <div class="user-avatar">WA</div>
     </nav>
 
-    <main class="main-content" style="margin-left: 0; padding-top: 96px;">
-        <div class="glass-card status-banner" id="statusBanner">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="glass-sidebar" id="glassSidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-title">Overview</div>
+            <a href="index.html" class="sidebar-link">◈ Dashboard</a>
+            <a href="heatmap.html" class="sidebar-link">⬡ Heatmap</a>
+            <a href="predict.html" class="sidebar-link">◉ Predictions</a>
+            <a href="anomaly.html" class="sidebar-link active">⚠ Anomalies</a>
+            <a href="reports.html" class="sidebar-link">✦ Reports</a>
+        </div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">Detection Filters</div>
+            <div class="form-group">
+                <label class="form-label">Alert Sensitivity</label>
+                <select class="glass-select" style="width: 100%;">
+                    <option value="high">High</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+            <button class="btn-glass" style="width: 100%;">Apply Sensitivity</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="glass-card status-banner flex-between flex-wrap gap-16" id="statusBanner">
             <div class="banner-left">
                 <div class="banner-title">Anomaly Detection Active</div>
                 <div class="banner-meta">
@@ -44,13 +71,13 @@
             </button>
         </div>
 
-        <div class="row-1">
-            <div class="glass-card stat-card stat-card-red" style="animation-delay: 0s;">
+        <div class="row-1 grid-stack">
+            <div class="stat-card stat-card-red" style="animation-delay: 0s;">
                 <div class="stat-label">Total Anomalies</div>
                 <div class="stat-value" id="totalAnomalies">0</div>
                 <div class="stat-sub">detected today</div>
             </div>
-            <div class="glass-card stat-card stat-card-red" style="animation-delay: 0.1s;">
+            <div class="stat-card stat-card-red" style="animation-delay: 0.1s;">
                 <div class="stat-label">Critical Only</div>
                 <div class="stat-value flex-center" style="gap: 8px;">
                     <span id="criticalCount">0</span>
@@ -58,7 +85,7 @@
                 </div>
                 <div class="stat-sub">requires attention</div>
             </div>
-            <div class="glass-card stat-card stat-card-amber" style="animation-delay: 0.2s;">
+            <div class="stat-card stat-card-amber" style="animation-delay: 0.2s;">
                 <div class="stat-label">Avg Z-Score</div>
                 <div class="stat-value" id="avgZScore">0.00</div>
                 <div class="stat-sub">standard deviations</div>
@@ -103,7 +130,6 @@
 
     <style>
         .main-content {
-            margin-left: 0 !important;
             padding: 24px 32px;
         }
 
@@ -143,6 +169,7 @@
             background: rgba(99,102,241,0.3);
             border-color: var(--accent-purple);
             padding: 10px 20px;
+            white-space: nowrap;
         }
 
         .scan-btn:hover {
@@ -155,19 +182,19 @@
             opacity: 0.7;
         }
 
-        .row-1 {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-bottom: 24px;
-        }
-
         .row-2 {
             display: grid;
-            grid-template-columns: 60% 40%;
+            grid-template-columns: 1fr 400px;
             gap: 24px;
             margin-bottom: 24px;
         }
+
+        @media (max-width: 1200px) {
+            .row-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
 
         .stat-card {
             animation: fadeInUp 0.4s ease forwards;
@@ -231,6 +258,7 @@
         .sensitivity-slider {
             width: 120px;
             -webkit-appearance: none;
+            appearance: none;
             height: 6px;
             background: rgba(255,255,255,0.1);
             border-radius: 3px;
@@ -821,6 +849,29 @@
             renderStats();
             renderAlertList();
             renderCharts();
+        });
+
+        // Mobile Menu Logic
+        const menuToggle = document.getElementById('menuToggle');
+        const glassSidebar = document.getElementById('glassSidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+        function toggleMenu() {
+            glassSidebar.classList.toggle('open');
+            sidebarOverlay.classList.toggle('active');
+            document.body.style.overflow = glassSidebar.classList.contains('open') ? 'hidden' : '';
+        }
+
+        menuToggle.addEventListener('click', toggleMenu);
+        sidebarOverlay.addEventListener('click', toggleMenu);
+
+        // Close menu when clicking links on mobile
+        document.querySelectorAll('.sidebar-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 1024) {
+                    toggleMenu();
+                }
+            });
         });
     </script>
 </body>

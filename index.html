@@ -16,6 +16,7 @@
     <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
 
     <nav class="glass-nav">
+        <button class="menu-toggle" id="menuToggle">☰</button>
         <div class="nav-logo">
             <div class="logo-icon"></div>
             <span class="logo-text">WarehouseAI</span>
@@ -31,7 +32,9 @@
         <div class="user-avatar">WA</div>
     </nav>
 
-    <aside class="glass-sidebar">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="glass-sidebar" id="glassSidebar">
         <div class="sidebar-section">
             <div class="sidebar-title">Overview</div>
             <a href="#" class="sidebar-link active">◈ Dashboard</a>
@@ -74,20 +77,20 @@
 
     <main class="main-content">
         <div class="dashboard-grid">
-            <div class="row row-1">
-                <div class="kpi-card glass-card stat-card stat-card-purple" style="animation-delay: 0s;">
+            <div class="row row-1 grid-stack">
+                <div class="kpi-card stat-card stat-card-purple" style="animation-delay: 0s;">
                     <div class="stat-label">Total Zones</div>
                     <div class="stat-value" id="totalZones">0</div>
                     <div class="stat-sub">active zones</div>
                 </div>
-                <div class="kpi-card glass-card stat-card stat-card-amber" style="animation-delay: 0.1s;">
+                <div class="kpi-card stat-card stat-card-amber" style="animation-delay: 0.1s;">
                     <div class="stat-label">Avg Utilization</div>
                     <div class="stat-value" id="avgUtilization">0%</div>
                     <div class="progress-bar mt-10">
                         <div class="progress-fill medium" id="utilizationBar" style="width: 0%"></div>
                     </div>
                 </div>
-                <div class="kpi-card glass-card stat-card stat-card-red" style="animation-delay: 0.2s;">
+                <div class="kpi-card stat-card stat-card-red" style="animation-delay: 0.2s;">
                     <div class="stat-label">Zones at Risk</div>
                     <div class="stat-value flex-center" style="gap: 8px;">
                         <span id="zonesAtRisk">0</span>
@@ -95,7 +98,7 @@
                     </div>
                     <span class="badge badge-red">critical</span>
                 </div>
-                <div class="kpi-card glass-card stat-card stat-card-green" style="animation-delay: 0.3s;">
+                <div class="kpi-card stat-card stat-card-green" style="animation-delay: 0.3s;">
                     <div class="stat-label">Model Accuracy</div>
                     <div class="stat-value" id="modelAccuracy">0%</div>
                     <span class="badge badge-green">ML Active</span>
@@ -224,12 +227,26 @@
             gap: 20px;
         }
         
-        .row-1 {
-            grid-template-columns: repeat(4, 1fr);
-        }
-        
         .row-2 {
             grid-template-columns: 40% 35% 25%;
+        }
+        
+        @media (max-width: 1200px) {
+            .row-2 {
+                grid-template-columns: 1fr 1fr;
+            }
+            .risky-zones-card {
+                grid-column: span 2;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .row-2 {
+                grid-template-columns: 1fr;
+            }
+            .risky-zones-card {
+                grid-column: span 1;
+            }
         }
         
         .row-3 {
@@ -368,6 +385,16 @@
             box-shadow: 0 4px 20px rgba(0,0,0,0.3);
         }
         
+        @media (max-width: 768px) {
+            .refresh-fab {
+                bottom: 24px;
+                right: 24px;
+                width: 48px;
+                height: 48px;
+                font-size: 20px;
+            }
+        }
+        
         .refresh-fab:hover {
             background: rgba(99,102,241,0.3);
             transform: scale(1.05);
@@ -392,6 +419,29 @@
 
     <script>
         let distChart = null;
+
+        // Mobile Menu Logic
+        const menuToggle = document.getElementById('menuToggle');
+        const glassSidebar = document.getElementById('glassSidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+        function toggleMenu() {
+            glassSidebar.classList.toggle('open');
+            sidebarOverlay.classList.toggle('active');
+            document.body.style.overflow = glassSidebar.classList.contains('open') ? 'hidden' : '';
+        }
+
+        menuToggle.addEventListener('click', toggleMenu);
+        sidebarOverlay.addEventListener('click', toggleMenu);
+
+        // Close menu when clicking links on mobile
+        document.querySelectorAll('.sidebar-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 1024) {
+                    toggleMenu();
+                }
+            });
+        });
 
         function updateClock() {
             const now = new Date();
