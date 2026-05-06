@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WarehouseAI - Heatmap</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="storage.js"></script>
+    <script src="ml-engine.js"></script>
+</head>
+<body>
+    <div class="orb orb-purple" style="top: -150px; left: -150px; width: 400px; height: 400px; opacity: 0.35;"></div>
+    <div class="orb orb-amber" style="top: -100px; right: -100px; width: 300px; height: 300px; opacity: 0.35;"></div>
+    <div class="orb orb-green" style="bottom: 10%; left: 50%; transform: translateX(-50%); width: 350px; height: 350px; opacity: 0.35;"></div>
+    <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
+
+    <nav class="glass-nav">
+        <div class="nav-logo">
+            <div class="logo-icon"></div>
+            <a href="index.html" class="logo-text">WarehouseAI</a>
+        </div>
+        <div class="nav-links">
+            <a href="index.html" class="nav-link">Dashboard</a>
+            <a href="heatmap.html" class="nav-link active">Heatmap</a>
+            <a href="predict.html" class="nav-link">Predict</a>
+            <a href="anomaly.html" class="nav-link">Anomaly</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+        </div>
+        <span id="clock" class="clock-display"></span>
+        <div class="user-avatar">WA</div>
+    </nav>
+
+    <main class="main-content" style="margin-left: 0; padding-top: 96px;">
+        <div class="glass-card toolbar">
+            <div class="toolbar-title">Warehouse Floor — Live View</div>
+            <div class="toolbar-controls">
+                <div class="control-group">
+                    <label class="control-label">Zone Type</label>
+                    <select id="zoneTypeFilter" class="glass-select">
+                        <option value="">All</option>
+                        <option value="storage">Storage</option>
+                        <option value="picking">Picking</option>
+                        <option value="loading">Loading</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Status</label>
+                    <div class="pill-group" id="statusPills">
+                        <button class="pill-btn active" data-status="">All</button>
+                        <button class="pill-btn" data-status="active">Active</button>
+                        <button class="pill-btn" data-status="inactive">Inactive</button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Color Mode</label>
+                    <div class="pill-group" id="colorPills">
+                        <button class="pill-btn active" data-mode="utilization">Utilization</button>
+                        <button class="pill-btn" data-mode="type">Zone Type</button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Live Updates</label>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="liveUpdatesToggle">
+                        <span class="toggle-track"></span>
+                        <span class="toggle-thumb"></span>
+                    </label>
+                </div>
+                <button class="btn-glass" id="simulatePeakBtn">⚡ Simulate Peak Hour</button>
+            </div>
+        </div>
+
+        <div class="glass-card heatmap-container">
+            <canvas id="heatmap" width="560" height="840"></canvas>
+        </div>
+
+        <div class="legend-bar">
+            <div class="legend-item">
+                <span class="legend-color" style="background: #10b981;"></span>
+                <span>0-50%</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #f59e0b;"></span>
+                <span>50-75%</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #ef4444;"></span>
+                <span>75-90%</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #dc2626;"></span>
+                <span>>90%</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: rgba(255,255,255,0.05);"></span>
+                <span>Inactive</span>
+            </div>
+            <div class="legend-stats">
+                <span id="totalZonesCount">10 zones</span>
+                <span id="filterSummary">Showing all</span>
+            </div>
+        </div>
+    </main>
+
+    <div class="tooltip" id="heatmapTooltip" style="display: none;">
+        <div class="tooltip-title"></div>
+        <div class="tooltip-content"></div>
+    </div>
+
+    <div class="drawer" id="zoneDrawer">
+        <div class="drawer-header">
+            <h3 class="drawer-title" id="drawerZoneName">Zone Details</h3>
+            <button class="drawer-close" id="drawerClose">×</button>
+        </div>
+        <div class="drawer-content">
+            <div class="form-group">
+                <label class="form-label">Zone Name</label>
+                <input type="text" id="editZoneName" class="zone-name-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Type</label>
+                <select id="editZoneType" class="glass-select">
+                    <option value="storage">Storage</option>
+                    <option value="picking">Picking</option>
+                    <option value="loading">Loading</option>
+                    <option value="general">General</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Utilization History (24h)</label>
+                <div class="sparkline-container">
+                    <canvas id="sparkline" width="280" height="80"></canvas>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Predicted Next Hour</label>
+                <div class="prediction-display">
+                    <span class="prediction-value" id="predictedUtil">--%</span>
+                    <span class="prediction-trend" id="predictionTrend">→</span>
+                </div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="confidenceFill" style="width: 85%"></div>
+                </div>
+                <p class="prediction-text" id="predictionText">Loading prediction...</p>
+            </div>
+            <div class="drawer-actions">
+                <button class="btn-glass btn-danger-glass" id="markInactiveBtn">Mark Inactive</button>
+                <button class="btn-glass btn-success-glass" id="saveChangesBtn">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .main-content {
+            margin-left: 0 !important;
+            padding: 24px 32px;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 24px;
+            padding: 16px 24px;
+        }
+
+        .toolbar-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .toolbar-controls {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .control-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .glass-select {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 8px 12px;
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+            min-width: 120px;
+        }
+
+        .glass-select:focus {
+            border-color: var(--accent-purple);
+        }
+
+        .pill-group {
+            display: flex;
+            gap: 4px;
+        }
+
+        .pill-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .pill-btn:hover {
+            background: rgba(255,255,255,0.08);
+            color: var(--text-primary);
+        }
+
+        .pill-btn.active {
+            background: rgba(99,102,241,0.2);
+            border-color: var(--accent-purple);
+            color: #a5b4fc;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            cursor: pointer;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-track {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 24px;
+            transition: all 0.3s ease;
+            border: 1px solid var(--glass-border);
+        }
+
+        .toggle-switch input:checked + .toggle-track {
+            background: var(--accent-purple);
+            border-color: var(--accent-purple);
+        }
+
+        .toggle-thumb {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .toggle-switch input:checked ~ .toggle-thumb {
+            left: 23px;
+        }
+
+        .heatmap-container {
+            overflow: auto;
+            padding: 24px;
+            display: flex;
+            justify-content: center;
+        }
+
+        #heatmap {
+            cursor: pointer;
+        }
+
+        .legend-bar {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-top: 20px;
+            padding: 16px 24px;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .legend-stats {
+            margin-left: auto;
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+            color: var(--text-primary);
+        }
+
+        .tooltip-content {
+            margin-top: 8px;
+        }
+
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 6px 0;
+            font-size: 12px;
+        }
+
+        .tooltip-progress {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .tooltip-progress-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+
+        .drawer-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .zone-name-input {
+            font-size: 20px;
+            font-weight: 700;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 4px 0;
+            color: var(--text-primary);
+            width: 100%;
+            cursor: text;
+        }
+
+        .zone-name-input:focus {
+            border-bottom-color: var(--accent-purple);
+            outline: none;
+        }
+
+        .sparkline-container {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 8px;
+        }
+
+        .prediction-display {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .prediction-value {
+            font-size: 32px;
+            font-weight: 800;
+        }
+
+        .prediction-trend {
+            font-size: 24px;
+        }
+
+        .confidence-bar {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: var(--accent-purple);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .prediction-text {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .drawer-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .drawer-actions .btn-glass {
+            flex: 1;
+        }
+
+        .nav-logo .logo-text {
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .clock-display {
+            margin-left: auto;
+            font-size: 13px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .logo-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-amber));
+        }
+
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+        }
+    </style>
+
+    <script>
+        const CELL_SIZE = 52;
+        const GAP = 3;
+        const GRID_COLS = 10;
+        const GRID_ROWS = 15;
+
+        let zones = [];
+        let selectedZone = null;
+        let liveUpdateInterval = null;
+        let currentFilter = { status: '', type: '', mode: 'utilization' };
+
+        const canvas = document.getElementById('heatmap');
+        const ctx = canvas.getContext('2d');
+
+        function initZones() {
+            const stored = Storage.getZones();
+            if (stored && stored.length > 0) {
+                zones = stored.map((z, i) => ({
+                    ...z,
+                    row: Math.floor(i / GRID_COLS),
+                    col: i % GRID_COLS,
+                    history: generateHistory(z.usedCapacity / z.capacity * 100)
+                }));
+            } else {
+                zones = generateZones();
+                Storage.saveZones(zones);
+            }
+        }
+
+        function generateZones() {
+            const zoneTypes = ['storage', 'picking', 'loading', 'storage', 'picking'];
+            return Array.from({ length: GRID_ROWS * GRID_COLS }, (_, i) => {
+                const type = zoneTypes[i % zoneTypes.length];
+                const capacity = Math.floor(Math.random() * 5000) + 2000;
+                const usedCapacity = Math.floor(Math.random() * capacity * 0.95);
+                return {
+                    id: (i + 1).toString(),
+                    name: `Zone ${String.fromCharCode(65 + Math.floor(i / 10))}${i % 10 + 1}`,
+                    type: type,
+                    capacity: capacity,
+                    usedCapacity: usedCapacity,
+                    status: Math.random() > 0.15 ? 'active' : 'inactive',
+                    row: Math.floor(i / GRID_COLS),
+                    col: i % GRID_COLS,
+                    history: generateHistory((usedCapacity / capacity) * 100),
+                    lastUpdated: new Date().toISOString()
+                };
+            });
+        }
+
+        function generateHistory(currentUtil) {
+            return Array.from({ length: 24 }, (_, i) => {
+                const variation = (Math.random() - 0.5) * 20;
+                return Math.max(0, Math.min(100, currentUtil + variation - (24 - i) * 0.5));
+            });
+        }
+
+        function getUtilizationColor(util) {
+            if (util < 50) return '#10b981';
+            if (util < 75) return '#f59e0b';
+            if (util < 90) return '#ef4444';
+            return '#dc2626';
+        }
+
+        function getTypeColor(type) {
+            const colors = {
+                storage: '#6366f1',
+                picking: '#f59e0b',
+                loading: '#10b981'
+            };
+            return colors[type] || '#6366f1';
+        }
+
+        function drawHeatmap() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            zones.forEach(zone => {
+                if (currentFilter.status && zone.status !== currentFilter.status) return;
+                if (currentFilter.type && zone.type !== currentFilter.type) return;
+
+                const x = zone.col * (CELL_SIZE + GAP);
+                const y = zone.row * (CELL_SIZE + GAP);
+                const util = (zone.usedCapacity / zone.capacity) * 100;
+
+                if (zone.status === 'inactive') {
+                    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+                } else if (currentFilter.mode === 'type') {
+                    ctx.fillStyle = getTypeColor(zone.type);
+                    ctx.globalAlpha = 0.7;
+                } else {
+                    ctx.fillStyle = getUtilizationColor(util);
+                }
+
+                ctx.beginPath();
+                ctx.roundRect(x, y, CELL_SIZE, CELL_SIZE, 6);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                if (zone.status === 'active') {
+                    ctx.fillStyle = 'white';
+                    ctx.font = '11px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(Math.round(util) + '%', x + CELL_SIZE / 2, y + CELL_SIZE / 2);
+                }
+            });
+        }
+
+        function getZoneAtPosition(x, y) {
+            const col = Math.floor(x / (CELL_SIZE + GAP));
+            const row = Math.floor(y / (CELL_SIZE + GAP));
+            const index = row * GRID_COLS + col;
+            return zones[index] || null;
+        }
+
+        function showTooltip(zone, x, y) {
+            const tooltip = document.getElementById('heatmapTooltip');
+            const util = ((zone.usedCapacity / zone.capacity) * 100).toFixed(1);
+            const color = getUtilizationColor(util);
+
+            tooltip.querySelector('.tooltip-title').textContent = zone.name;
+            tooltip.querySelector('.tooltip-content').innerHTML = `
+                <div class="tooltip-row">
+                    <span style="color: var(--text-muted)">Type</span>
+                    <span class="badge badge-${zone.type === 'storage' ? 'purple' : zone.type === 'picking' ? 'orange' : 'green'}">${zone.type}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span style="color: var(--text-muted)">Status</span>
+                    <span class="badge ${zone.status === 'active' ? 'badge-green' : 'badge-red'}">${zone.status}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span style="color: var(--text-muted)">Utilization</span>
+                    <span style="color: ${color}; font-weight: 600;">${util}%</span>
+                </div>
+                <div class="tooltip-progress">
+                    <div class="tooltip-progress-fill" style="width: ${util}%; background: ${color}"></div>
+                </div>
+                <div class="tooltip-row">
+                    <span style="color: var(--text-muted)">Updated</span>
+                    <span>Just now</span>
+                </div>
+            `;
+
+            tooltip.style.display = 'block';
+            tooltip.style.left = (x + 20) + 'px';
+            tooltip.style.top = (y + 20) + 'px';
+        }
+
+        function hideTooltip() {
+            document.getElementById('heatmapTooltip').style.display = 'none';
+        }
+
+        function openDrawer(zone) {
+            selectedZone = zone;
+            const drawer = document.getElementById('zoneDrawer');
+            
+            document.getElementById('drawerZoneName').textContent = zone.name;
+            document.getElementById('editZoneName').value = zone.name;
+            document.getElementById('editZoneType').value = zone.type;
+            
+            drawSparkline(zone.history);
+            updatePrediction(zone);
+            
+            drawer.classList.add('open');
+        }
+
+        function closeDrawer() {
+            document.getElementById('zoneDrawer').classList.remove('open');
+            selectedZone = null;
+        }
+
+        function drawSparkline(history) {
+            const canvas = document.getElementById('sparkline');
+            const ctx = canvas.getContext('2d');
+            const avg = history.reduce((a, b) => a + b, 0) / history.length;
+            
+            let lineColor = '#10b981';
+            if (avg >= 75) lineColor = '#ef4444';
+            else if (avg >= 50) lineColor = '#f59e0b';
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = lineColor + '20';
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            
+            history.forEach((val, i) => {
+                const x = (i / (history.length - 1)) * canvas.width;
+                const y = canvas.height - (val / 100) * canvas.height;
+                ctx.lineTo(x, y);
+            });
+            
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            history.forEach((val, i) => {
+                const x = (i / (history.length - 1)) * canvas.width;
+                const y = canvas.height - (val / 100) * canvas.height;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            
+            ctx.stroke();
+        }
+
+        function updatePrediction(zone) {
+            const currentUtil = (zone.usedCapacity / zone.capacity) * 100;
+            const prediction = predictUtilization(zone, 1);
+            const predicted = prediction[0]?.utilization || currentUtil;
+            const confidence = prediction[0]?.confidence || 0.85;
+
+            document.getElementById('predictedUtil').textContent = predicted + '%';
+            
+            const trend = document.getElementById('predictionTrend');
+            if (predicted > currentUtil + 3) {
+                trend.textContent = '↑';
+                trend.style.color = '#ef4444';
+            } else if (predicted < currentUtil - 3) {
+                trend.textContent = '↓';
+                trend.style.color = '#10b981';
+            } else {
+                trend.textContent = '→';
+                trend.style.color = '#f59e0b';
+            }
+
+            document.getElementById('confidenceFill').style.width = (confidence * 100) + '%';
+            
+            const diff = predicted - currentUtil;
+            document.getElementById('predictionText').textContent = 
+                diff > 0 ? `Expected to increase by ${diff.toFixed(1)}% in the next hour based on historical patterns.` :
+                diff < 0 ? `Expected to decrease by ${Math.abs(diff).toFixed(1)}% in the next hour based on historical patterns.` :
+                'Utilization expected to remain stable over the next hour.';
+        }
+
+        function updateStats() {
+            const activeZones = zones.filter(z => z.status === 'active').length;
+            document.getElementById('totalZonesCount').textContent = `${zones.length} zones`;
+            
+            let summary = 'Showing all';
+            if (currentFilter.status) summary += ` • ${currentFilter.status}`;
+            if (currentFilter.type) summary += ` • ${currentFilter.type}`;
+            document.getElementById('filterSummary').textContent = summary;
+        }
+
+        function startLiveUpdates() {
+            if (liveUpdateInterval) return;
+            
+            liveUpdateInterval = setInterval(() => {
+                zones = zones.map(zone => {
+                    if (zone.status !== 'active') return zone;
+                    
+                    const variation = (Math.random() - 0.5) * 10;
+                    const newUsed = Math.max(0, Math.min(zone.capacity, zone.usedCapacity + variation));
+                    
+                    return {
+                        ...zone,
+                        usedCapacity: newUsed,
+                        history: [...zone.history.slice(1), (newUsed / zone.capacity) * 100],
+                        lastUpdated: new Date().toISOString()
+                    };
+                });
+                
+                Storage.saveZones(zones);
+                drawHeatmap();
+                
+                if (selectedZone) {
+                    const updated = zones.find(z => z.id === selectedZone.id);
+                    if (updated) {
+                        updatePrediction(updated);
+                    }
+                }
+            }, 3000);
+        }
+
+        function stopLiveUpdates() {
+            if (liveUpdateInterval) {
+                clearInterval(liveUpdateInterval);
+                liveUpdateInterval = null;
+            }
+        }
+
+        function simulatePeakHour() {
+            const btn = document.getElementById('simulatePeakBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Simulating...';
+
+            zones = zones.map(zone => {
+                if (zone.type === 'picking' && zone.status === 'active') {
+                    const peakUtil = 85 + Math.random() * 15;
+                    return {
+                        ...zone,
+                        usedCapacity: Math.floor(zone.capacity * peakUtil / 100),
+                        history: [...zone.history.slice(1), peakUtil],
+                        lastUpdated: new Date().toISOString()
+                    };
+                }
+                return zone;
+            });
+
+            Storage.saveZones(zones);
+            drawHeatmap();
+
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = '⚡ Simulate Peak Hour';
+            }, 2000);
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const zone = getZoneAtPosition(x, y);
+            if (zone) {
+                showTooltip(zone, e.clientX, e.clientY);
+            } else {
+                hideTooltip();
+            }
+        });
+
+        canvas.addEventListener('mouseleave', hideTooltip);
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const zone = getZoneAtPosition(x, y);
+            if (zone && zone.status === 'active') {
+                openDrawer(zone);
+            }
+        });
+
+        document.getElementById('statusPills').addEventListener('click', (e) => {
+            if (e.target.classList.contains('pill-btn')) {
+                document.querySelectorAll('#statusPills .pill-btn').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                currentFilter.status = e.target.dataset.status;
+                drawHeatmap();
+                updateStats();
+            }
+        });
+
+        document.getElementById('colorPills').addEventListener('click', (e) => {
+            if (e.target.classList.contains('pill-btn')) {
+                document.querySelectorAll('#colorPills .pill-btn').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                currentFilter.mode = e.target.dataset.mode;
+                drawHeatmap();
+            }
+        });
+
+        document.getElementById('zoneTypeFilter').addEventListener('change', (e) => {
+            currentFilter.type = e.target.value;
+            drawHeatmap();
+            updateStats();
+        });
+
+        document.getElementById('liveUpdatesToggle').addEventListener('change', (e) => {
+            if (e.target.checked) {
+                startLiveUpdates();
+            } else {
+                stopLiveUpdates();
+            }
+        });
+
+        document.getElementById('simulatePeakBtn').addEventListener('click', simulatePeakHour);
+
+        document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+
+        document.getElementById('saveChangesBtn').addEventListener('click', () => {
+            if (!selectedZone) return;
+            
+            const updatedZone = {
+                ...selectedZone,
+                name: document.getElementById('editZoneName').value,
+                type: document.getElementById('editZoneType').value
+            };
+            
+            const index = zones.findIndex(z => z.id === selectedZone.id);
+            if (index !== -1) {
+                zones[index] = updatedZone;
+                Storage.saveZones(zones);
+                drawHeatmap();
+                closeDrawer();
+            }
+        });
+
+        document.getElementById('markInactiveBtn').addEventListener('click', () => {
+            if (!selectedZone) return;
+            
+            const index = zones.findIndex(z => z.id === selectedZone.id);
+            if (index !== -1) {
+                zones[index].status = 'inactive';
+                Storage.saveZones(zones);
+                drawHeatmap();
+                updateStats();
+                closeDrawer();
+            }
+        });
+
+        function updateClock() {
+            const now = new Date();
+            const options = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+            document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', options);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 1000);
+            
+            initZones();
+            drawHeatmap();
+            updateStats();
+        });
+    </script>
+</body>
+</html>

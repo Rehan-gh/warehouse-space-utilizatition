@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WarehouseAI - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="storage.js"></script>
+    <script src="ml-engine.js"></script>
+</head>
+<body>
+    <div class="orb orb-purple" style="top: -150px; left: -150px; width: 400px; height: 400px; opacity: 0.35;"></div>
+    <div class="orb orb-amber" style="top: -100px; right: -100px; width: 300px; height: 300px; opacity: 0.35;"></div>
+    <div class="orb orb-green" style="bottom: 10%; left: 50%; transform: translateX(-50%); width: 350px; height: 350px; opacity: 0.35;"></div>
+    <div class="orb orb-pink" style="bottom: -50px; right: -50px; width: 250px; height: 250px; opacity: 0.35;"></div>
+
+    <nav class="glass-nav">
+        <div class="nav-logo">
+            <div class="logo-icon"></div>
+            <span class="logo-text">WarehouseAI</span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="nav-link active">Dashboard</a>
+            <a href="heatmap.html" class="nav-link">Heatmap</a>
+            <a href="predict.html" class="nav-link">Predict</a>
+            <a href="anomaly.html" class="nav-link">Anomaly</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+        </div>
+        <span id="clock" class="clock-display"></span>
+        <div class="user-avatar">WA</div>
+    </nav>
+
+    <aside class="glass-sidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-title">Overview</div>
+            <a href="#" class="sidebar-link active">◈ Dashboard</a>
+            <a href="heatmap.html" class="sidebar-link">⬡ Heatmap</a>
+            <a href="predict.html" class="sidebar-link">◉ Predictions</a>
+            <a href="anomaly.html" class="sidebar-link">⚠ Anomalies</a>
+            <a href="reports.html" class="sidebar-link">✦ Reports</a>
+        </div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">Filters</div>
+            <div class="form-group">
+                <label class="form-label">Zone Type</label>
+                <select id="filterZoneType">
+                    <option value="">All Types</option>
+                    <option value="general">General</option>
+                    <option value="electronics">Electronics</option>
+                    <option value="heavy">Heavy Machinery</option>
+                    <option value="cold">Cold Storage</option>
+                    <option value="hazardous">Hazardous</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Status</label>
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="statusFilter" value="" checked> All
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="statusFilter" value="active"> Active
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="statusFilter" value="inactive"> Inactive
+                    </label>
+                </div>
+            </div>
+            <button class="btn-glass" id="applyFiltersBtn" style="width: 100%; margin-top: 8px;">Apply</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="dashboard-grid">
+            <div class="row row-1">
+                <div class="kpi-card glass-card stat-card stat-card-purple" style="animation-delay: 0s;">
+                    <div class="stat-label">Total Zones</div>
+                    <div class="stat-value" id="totalZones">0</div>
+                    <div class="stat-sub">active zones</div>
+                </div>
+                <div class="kpi-card glass-card stat-card stat-card-amber" style="animation-delay: 0.1s;">
+                    <div class="stat-label">Avg Utilization</div>
+                    <div class="stat-value" id="avgUtilization">0%</div>
+                    <div class="progress-bar mt-10">
+                        <div class="progress-fill medium" id="utilizationBar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="kpi-card glass-card stat-card stat-card-red" style="animation-delay: 0.2s;">
+                    <div class="stat-label">Zones at Risk</div>
+                    <div class="stat-value flex-center" style="gap: 8px;">
+                        <span id="zonesAtRisk">0</span>
+                        <span class="pulse-dot"></span>
+                    </div>
+                    <span class="badge badge-red">critical</span>
+                </div>
+                <div class="kpi-card glass-card stat-card stat-card-green" style="animation-delay: 0.3s;">
+                    <div class="stat-label">Model Accuracy</div>
+                    <div class="stat-value" id="modelAccuracy">0%</div>
+                    <span class="badge badge-green">ML Active</span>
+                </div>
+            </div>
+
+            <div class="row row-2">
+                <div class="glass-card chart-card" style="animation-delay: 0.15s;">
+                    <h3 class="card-title">Utilization Distribution</h3>
+                    <div class="chart-container">
+                        <canvas id="distChart"></canvas>
+                    </div>
+                </div>
+                <div class="glass-card tips-card" style="animation-delay: 0.25s;">
+                    <h3 class="card-title">AI Optimization Tips</h3>
+                    <div class="tips-list" id="tipsList"></div>
+                </div>
+                <div class="glass-card risky-zones-card" style="animation-delay: 0.35s;">
+                    <h3 class="card-title">Top 5 Risky Zones</h3>
+                    <div class="risky-zones-list" id="riskyZonesList"></div>
+                </div>
+            </div>
+
+            <div class="row row-3">
+                <div class="glass-card alerts-card" style="animation-delay: 0.4s;">
+                    <h3 class="card-title">Recent Alerts</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Zone</th>
+                                    <th>Type</th>
+                                    <th>Severity</th>
+                                    <th>Utilization</th>
+                                    <th>Anomaly Score</th>
+                                    <th>Time</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alertsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <button class="refresh-fab" id="refreshBtn" title="Refresh Data">
+        <span>↻</span>
+    </button>
+
+    <style>
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-amber));
+        }
+        
+        .logo-text {
+            font-weight: 700;
+            font-size: 16px;
+            color: white;
+        }
+        
+        .clock-display {
+            margin-left: auto;
+            font-size: 13px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+        
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+        }
+        
+        .sidebar-divider {
+            height: 1px;
+            background: var(--glass-border);
+            margin: 16px 0;
+        }
+        
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        
+        .radio-label input[type="radio"] {
+            width: auto;
+            accent-color: var(--accent-purple);
+        }
+        
+        .dashboard-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        
+        .row {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .row-1 {
+            grid-template-columns: repeat(4, 1fr);
+        }
+        
+        .row-2 {
+            grid-template-columns: 40% 35% 25%;
+        }
+        
+        .row-3 {
+            grid-template-columns: 1fr;
+        }
+        
+        .kpi-card {
+            animation: fadeInUp 0.4s ease forwards;
+            opacity: 0;
+        }
+        
+        .chart-card, .tips-card, .risky-zones-card, .alerts-card {
+            animation: fadeInUp 0.4s ease forwards;
+            opacity: 0;
+        }
+        
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+        
+        .chart-container {
+            height: 200px;
+            position: relative;
+        }
+        
+        .tips-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .tip-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            border-left: 3px solid;
+        }
+        
+        .tip-item.purple { border-left-color: var(--accent-purple); }
+        .tip-item.amber { border-left-color: var(--accent-amber); }
+        .tip-item.green { border-left-color: var(--accent-green); }
+        
+        .tip-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 4px;
+        }
+        
+        .tip-item.purple .tip-dot { background: var(--accent-purple); }
+        .tip-item.amber .tip-dot { background: var(--accent-amber); }
+        .tip-item.green .tip-dot { background: var(--accent-green); }
+        
+        .tip-text {
+            font-size: 13px;
+            color: var(--text-primary);
+            line-height: 1.5;
+        }
+        
+        .risky-zones-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .risky-zone-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+        }
+        
+        .risky-zone-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .risky-zone-name {
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .risky-zone-util {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .risky-zone-bar {
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .risky-zone-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+        }
+        
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            animation: pulse-ring 1.5s ease-in-out infinite;
+        }
+        
+        .refresh-fab {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 50;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .refresh-fab:hover {
+            background: rgba(99,102,241,0.3);
+            transform: scale(1.05);
+        }
+        
+        .refresh-fab:active {
+            transform: scale(0.95) rotate(180deg);
+        }
+        
+        .mt-10 { margin-top: 10px; }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+            100% { box-shadow: 0 0 0 12px transparent; }
+        }
+    </style>
+
+    <script>
+        let distChart = null;
+
+        function updateClock() {
+            const now = new Date();
+            const options = { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit',
+                hour12: false 
+            };
+            document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', options);
+        }
+
+        function loadZones() {
+            return Storage.getZones();
+        }
+
+        function generateMockZones() {
+            const zoneTypes = ['general', 'electronics', 'heavy', 'cold', 'hazardous'];
+            const zoneNames = [
+                'Zone A - Heavy Machinery',
+                'Zone B - Electronics',
+                'Zone C - General Storage',
+                'Zone D - Cold Storage',
+                'Zone E - Hazardous Materials',
+                'Zone F - Packaging',
+                'Zone G - Receiving',
+                'Zone H - Shipping'
+            ];
+            
+            const zones = zoneNames.map((name, i) => ({
+                id: (i + 1).toString(),
+                name: name,
+                type: zoneTypes[i % zoneTypes.length],
+                capacity: Math.floor(Math.random() * 7000) + 2000,
+                usedCapacity: Math.floor(Math.random() * 8000),
+                status: Math.random() > 0.2 ? 'active' : 'inactive'
+            }));
+            
+            Storage.saveZones(zones);
+            return zones;
+        }
+
+        function renderKPICards(zones) {
+            const totalZones = zones.length;
+            const totalCapacity = zones.reduce((sum, z) => sum + (z.capacity || 0), 0);
+            const totalUsed = zones.reduce((sum, z) => sum + (z.usedCapacity || 0), 0);
+            const avgUtil = totalCapacity > 0 ? Math.round((totalUsed / totalCapacity) * 100) : 0;
+            const zonesAtRisk = zones.filter(z => calculateUtilization(z) >= 75).length;
+            const modelAccuracy = Math.floor(Math.random() * 10) + 90;
+
+            document.getElementById('totalZones').textContent = totalZones;
+            document.getElementById('avgUtilization').textContent = avgUtil + '%';
+            document.getElementById('utilizationBar').style.width = avgUtil + '%';
+            
+            const utilBar = document.getElementById('utilizationBar');
+            utilBar.className = 'progress-fill ' + (avgUtil < 50 ? 'low' : avgUtil < 75 ? 'medium' : 'high');
+            
+            document.getElementById('zonesAtRisk').textContent = zonesAtRisk;
+            document.getElementById('modelAccuracy').textContent = modelAccuracy + '%';
+        }
+
+        function renderDistributionChart(zones) {
+            const distribution = [0, 0, 0, 0];
+            
+            zones.forEach(zone => {
+                const util = calculateUtilization(zone);
+                if (util <= 25) distribution[0]++;
+                else if (util <= 50) distribution[1]++;
+                else if (util <= 75) distribution[2]++;
+                else distribution[3]++;
+            });
+
+            if (distChart) {
+                distChart.destroy();
+            }
+
+            const ctx = document.getElementById('distChart').getContext('2d');
+            distChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['0-25%', '25-50%', '50-75%', '75-100%'],
+                    datasets: [{
+                        data: distribution,
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(20, 184, 166, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(20, 184, 166, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(239, 68, 68, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 12, 41, 0.95)',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: 'rgba(255,255,255,0.12)',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                            padding: 12
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: 'rgba(255,255,255,0.45)' }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: 'rgba(255,255,255,0.65)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderOptimizationTips() {
+            const tips = optimizationSuggestions();
+            const tipsList = document.getElementById('tipsList');
+            
+            const colors = ['purple', 'amber', 'green'];
+            tipsList.innerHTML = tips.map((tip, i) => `
+                <div class="tip-item ${colors[i % 3]}">
+                    <span class="tip-dot"></span>
+                    <span class="tip-text">${tip}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderRiskyZones(zones) {
+            const sortedZones = [...zones]
+                .sort((a, b) => calculateUtilization(b) - calculateUtilization(a))
+                .slice(0, 5);
+            
+            const list = document.getElementById('riskyZonesList');
+            list.innerHTML = sortedZones.map(zone => {
+                const util = calculateUtilization(zone);
+                const colorClass = util >= 75 ? 'high' : util >= 50 ? 'medium' : 'low';
+                const color = util >= 75 ? 'var(--accent-red)' : util >= 50 ? 'var(--accent-amber)' : 'var(--accent-green)';
+                
+                return `
+                    <div class="risky-zone-item">
+                        <div class="risky-zone-header">
+                            <span class="risky-zone-name">${zone.name}</span>
+                            <span class="risky-zone-util" style="color: ${color}">${util}%</span>
+                        </div>
+                        <div class="risky-zone-bar">
+                            <div class="risky-zone-bar-fill" style="width: ${util}%; background: ${color}"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAlerts(zones) {
+            const alerts = detectAnomalies(zones);
+            const tbody = document.getElementById('alertsTableBody');
+            
+            if (alerts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-muted">No alerts detected</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = alerts.map(alert => {
+                const severityClass = alert.severity === 'critical' ? 'badge-red' : 
+                                     alert.severity === 'warning' ? 'badge-orange' : 'badge-yellow';
+                
+                return `
+                    <tr>
+                        <td>${alert.zoneName}</td>
+                        <td>${alert.type}</td>
+                        <td><span class="badge ${severityClass}">${alert.severity}</span></td>
+                        <td>${alert.utilization}%</td>
+                        <td>${alert.anomalyScore.toFixed(2)}</td>
+                        <td>${alert.time}</td>
+                        <td><button class="btn-glass btn-sm">View</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            const zones = loadZones();
+            renderKPICards(zones);
+            renderDistributionChart(zones);
+            renderOptimizationTips();
+            renderRiskyZones(zones);
+            renderAlerts(zones);
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', function() {
+            generateMockZones();
+            renderAll();
+        });
+
+        document.getElementById('applyFiltersBtn').addEventListener('click', function() {
+            renderAll();
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateClock();
+            setInterval(updateClock, 1000);
+            
+            let zones = loadZones();
+            if (!zones || zones.length === 0) {
+                zones = generateMockZones();
+            }
+            
+            renderAll();
+        });
+    </script>
+</body>
+</html>
